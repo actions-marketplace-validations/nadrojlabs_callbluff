@@ -158,6 +158,8 @@ Blocks Pull Requests on GitHub if someone (or a cloud coding agent) weakened tes
     fail-on: high
 ```
 
+The Action downloads the prebuilt, checksum-verified `callbluff` binary for the runner (Linux x64/ARM64, macOS, Windows), so it runs in seconds. If no prebuilt binary matches, it builds from source. `fail-on` accepts `high`, `medium`, or `low`, and `format` accepts `pretty`, `json`, or `sarif`.
+
 ---
 
 ### Configuration (`.callbluff.yml`) & Source Install
