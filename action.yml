@@ -1,6 +1,9 @@
 name: "callbluff"
 description: "Deterministic anti-cheat for AI coding agents — catch weakened assertions, fake mocks, and swallowed errors."
 author: "Nadroj Labs"
+branding:
+  icon: "shield"
+  color: "green"
 inputs:
   base:
     description: "Git base ref to diff against (e.g. origin/main)"
@@ -17,15 +20,69 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Install Rust toolchain if missing
+    - name: Install callbluff
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
       run: |
-        if ! command -v cargo >/dev/null 2>&1; then
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        set -euo pipefail
+        # Download the prebuilt release binary that matches this Action's version
+        # (from its Cargo.toml) and verify its checksum. Fall back to building
+        # from source when no matching release asset exists (e.g. using @main).
+        version="$(sed -n 's/^version *= *"\(.*\)"/\1/p' "$ACTION_PATH/Cargo.toml" | head -1)"
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64)     target="x86_64-unknown-linux-gnu";  ext="tar.gz" ;;
+          Linux-ARM64)   target="aarch64-unknown-linux-gnu"; ext="tar.gz" ;;
+          macOS-ARM64)   target="aarch64-apple-darwin";      ext="tar.gz" ;;
+          macOS-X64)     target="x86_64-apple-darwin";       ext="tar.gz" ;;
+          Windows-X64)   target="x86_64-pc-windows-msvc";    ext="zip" ;;
+          *)             target="" ;;
+        esac
+
+        bin_dir="${RUNNER_TEMP}/callbluff-bin"
+        mkdir -p "$bin_dir"
+        installed=""
+        if [ -n "$version" ] && [ -n "$target" ]; then
+          asset="callbluff-${target}.${ext}"
+          url="https://github.com/nadrojlabs/callbluff/releases/download/v${version}"
+          tmp="$(mktemp -d)"
+          if curl -fsSL --retry 3 -o "$tmp/$asset" "$url/$asset" \
+             && curl -fsSL --retry 3 -o "$tmp/checksums.txt" "$url/checksums.txt"; then
+            expected="$(grep " ${asset}\$" "$tmp/checksums.txt" | awk '{print $1}')"
+            if command -v sha256sum >/dev/null 2>&1; then
+              actual="$(sha256sum "$tmp/$asset" | awk '{print $1}')"
+            else
+              actual="$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')"
+            fi
+            if [ -n "$expected" ] && [ "$expected" = "$actual" ]; then
+              if [ "$ext" = "zip" ]; then
+                unzip -q -o "$tmp/$asset" -d "$bin_dir"
+              else
+                tar -xzf "$tmp/$asset" -C "$bin_dir"
+              fi
+              installed="yes"
+              echo "Installed prebuilt callbluff v${version} (${target})"
+            else
+              echo "::warning::Checksum mismatch for ${asset}; building from source instead."
+            fi
+          else
+            echo "No prebuilt callbluff v${version} for ${target}; building from source."
+          fi
         fi
-    - name: Build and run callbluff
+
+        if [ -z "$installed" ]; then
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          cargo install --path "$ACTION_PATH" --locked --root "${RUNNER_TEMP}/callbluff-cargo"
+          bin_dir="${RUNNER_TEMP}/callbluff-cargo/bin"
+        fi
+        echo "$bin_dir" >> "$GITHUB_PATH"
+    - name: Run callbluff
       shell: bash
-      run: |
-        cargo install --path "${{ github.action_path }}" --locked
-        callbluff check "${{ inputs.base }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}"
+      env:
+        BASE: ${{ inputs.base }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        FORMAT: ${{ inputs.format }}
+      run: callbluff check "$BASE" --fail-on "$FAIL_ON" --format "$FORMAT"
