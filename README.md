@@ -152,7 +152,7 @@ Blocks Pull Requests on GitHub if someone (or a cloud coding agent) weakened tes
 - uses: actions/checkout@v4
   with:
     fetch-depth: 0
-- uses: nadrojlabs/callbluff@v0.1.7
+- uses: nadrojlabs/callbluff@v0.1.8
   with:
     base: origin/main
     fail-on: high
@@ -214,6 +214,7 @@ cargo install --git https://github.com/nadrojlabs/callbluff
 - [x] **v0.1.5:** Split-test awareness for `assertion-removed` (downgrades legitimate same-file strict test splits to non-blocking warnings while keeping cheat attempts blocked)
 - [x] **v0.1.6:** Commented `catch`/`except` awareness (zero noise in `scan`, non-blocking warning in `check`), clearer `WARNINGS (0 blocking)` summary UI, interactive preview + `--dry-run` + per-tool flags for `callbluff setup`, and 1-line Windows PowerShell installer (`install.ps1`)
 - [x] **v0.1.7:** Migrated repository, installers, SARIF metadata, GitHub Action, and Homebrew tap to Nadroj Labs (`nadrojlabs/callbluff`)
+- [x] **v0.1.8:** GitHub Marketplace-ready Action: downloads the prebuilt, checksum-verified binary (seconds instead of a full Rust build), safer input handling, and Marketplace branding
 - [ ] **v0.2:** `npx` / `uvx` wrappers, Go & Rust Tree-sitter grammars, and diff-scoped micro-mutation testing
 
 ---
